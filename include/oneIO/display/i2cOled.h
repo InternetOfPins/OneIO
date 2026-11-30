@@ -19,17 +19,23 @@ namespace oneIO::display {
       TwiMaster::end_write();
     }
 
+    // data bytes per transaction: the master's buffer less the control byte
+    static constexpr uint16_t kMaxData = oneBus::max_write<TwiMaster>::value - 1;
+
     static void data(const uint8_t* buf, uint8_t len) {
-      TwiMaster::begin_write(Addr);
-      TwiMaster::write_byte(0x40);  // control: data stream
-      while (len--) TwiMaster::write_byte(*buf++);
-      TwiMaster::end_write();
+      while (len) {
+        uint8_t n = (len > kMaxData) ? uint8_t(kMaxData) : len;
+        len -= n;
+        TwiMaster::begin_write(Addr);
+        TwiMaster::write_byte(0x40);  // control: data stream
+        while (n--) TwiMaster::write_byte(*buf++);
+        TwiMaster::end_write();
+      }
     }
 
-    // Chunked fill — 32 bytes per I2C transaction, safe for all TwiMaster
-    // implementations including Arduino Wire (32-byte AVR / 128-byte ESP32 buffer).
+    // Chunked fill — at most 32 bytes per I2C transaction
     static void fill(uint8_t b, uint16_t count) {
-      constexpr uint8_t CHUNK = 32;
+      constexpr uint8_t CHUNK = kMaxData < 32 ? uint8_t(kMaxData) : 32;
       while (count > 0) {
         uint8_t n = (count > CHUNK) ? CHUNK : (uint8_t)count;
         TwiMaster::begin_write(Addr);
