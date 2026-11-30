@@ -73,10 +73,13 @@ STM32F103 (the latter at both 72 and 64 MHz — see
 ```cpp
 #include <oneIO/sensor/aht.h>
 
-using Sensor = oneIO::sensor::AHT<TwiMaster>;
+using Sensor = oneIO::sensor::AHT<TwiMaster>::Api;  // AHT20/AHT30; AHT<TwiMaster, 0xE1> for the AHT10
+
 Sensor::begin();
-auto r = Sensor::sample();   // blocking: trigger + 80 ms wait + read
-printf("%.1f °C  %.1f %%RH\n", r.tempC(), r.humidity());
+if (Sensor::measure()) {             // blocking: trigger + 80 ms wait + read
+  int16_t  t  = Sensor::tempC10();   // tenths: 235 = 23.5 °C
+  uint16_t rh = Sensor::rhPct10();   //         652 = 65.2 %RH
+}
 ```
 
 ### DS18B20 — 1-Wire temperature
@@ -103,12 +106,11 @@ On AVR, `oneBus::AvrOneWire<hw::avr::chip::PortC, 4>` (with `<chips/avr/avrPort.
 ```cpp
 #include <oneIO/sensor/max31855.h>
 
-using TC  = oneIO::sensor::SpiMax31855<SpiMaster, CS_PIN>;
-using Api = TC::Api;
+using TC = oneIO::sensor::MAX31855<SpiMaster, CS_PIN>::Api;  // CS_PIN: a pin type with begin/on/off
 
-Api::begin();
-auto r = Api::read();
-if (!r.fault()) printf("%.2f °C  cold=%.2f °C\n", r.tempC(), r.coldC());
+TC::begin();
+auto r = TC::read();
+if (r.ok) printf("%.2f °C  cold=%.2f °C\n", r.tempC(), r.coldC());
 ```
 
 Fault bits: `r.openCircuit()`, `r.shortGnd()`, `r.shortVcc()`.
@@ -172,9 +174,9 @@ Pair with `AvrEeprom<1024>` (ATmega328P internal) or `AT24CWire<>` for external 
 ```cpp
 #include <oneIO/pwm/pca9685.h>
 
-using Pwm = oneIO::pwm::PCA9685<TwiMaster, 0x40>;
+using Pwm = oneIO::pwm::PCA9685<TwiMaster, 0x40>::Api;
 Pwm::begin(50);             // 50 Hz (servo)
-Pwm::setChannel(0, 307);    // channel 0, ~1.5 ms pulse (centre)
+Pwm::set(0, 307);           // channel 0, ~1.5 ms pulse (centre)
 ```
 
 ## RTC
