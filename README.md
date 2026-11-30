@@ -85,14 +85,18 @@ printf("%.1f °C  %.1f %%RH\n", r.tempC(), r.humidity());
 #include <oneIO/sensor/ds18b20.h>
 #include <oneBus/oneWire.h>
 
-using Bus  = oneBus::OneWire<4>;
-using Temp = oneIO::sensor::DS18B20<Bus>;
+using Bus  = oneBus::OneWire<4>;             // Arduino pin 4
+using Temp = oneIO::sensor::DS18B20<Bus>::Api;
 
 Temp::begin();
-Temp::trigger();       // start conversion (non-blocking)
-// ... wait 750 ms ...
-auto r = Temp::read(); // r.tempC(), r.ok
+if (Temp::trigger()) {                       // start conversion (non-blocking)
+  // ... wait 750 ms ...
+  auto r = Temp::read();                     // r.tempC(), r.tempX16(), r.ok
+}
+auto r2 = Temp::sample();                    // or blocking: trigger + 750 ms + read
 ```
+
+On AVR, `oneBus::AvrOneWire<hw::avr::chip::PortC, 4>` (with `<chips/avr/avrPort.h>`) is the direct-register bus for the same driver. `ok` reports the presence pulse only: the scratchpad CRC is not checked.
 
 ### MAX31855 — SPI thermocouple amplifier (K-type)
 
@@ -114,10 +118,17 @@ Fault bits: `r.openCircuit()`, `r.shortGnd()`, `r.shortVcc()`.
 ```cpp
 #include <oneIO/sensor/mpu6050.h>
 
-using Imu = oneIO::sensor::MPU6050<TwiMaster>;
-Imu::begin();
-auto r = Imu::read();   // r.ax, r.ay, r.az, r.gx, r.gy, r.gz, r.tempC()
+using Imu = oneIO::sensor::MPU6050<TwiMaster>::Api;  // 0x68; MPU6050<TwiMaster, 0x69> with AD0 high
+
+Imu::begin();                  // wakes the device: ±2 g, ±250 °/s
+auto r = Imu::read();          // raw counts: r.ax, r.ay, r.az, r.gx, r.gy, r.gz
+float g = r.accelG(r.az);      // also r.gyroDps(r.gz), r.tempC()
+
+Imu::setAccelRange(2);         // after begin(): 0..3 = ±2/4/8/16 g
+Imu::setGyroRange(1);          //                0..3 = ±250/500/1000/2000 °/s
 ```
+
+`accelG()` and `gyroDps()` assume the default ranges; with another range, scale the raw counts yourself. `read()` does not report a missing device.
 
 ## EEPROM
 
